@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D City Highway Racer - 100% Working</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #050510;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            user-select: none;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.9);
+            pointer-events: none;
+            background: rgba(0,0,0,0.4);
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #00ffcc;
+        }
+        h1 {
+            margin: 0 0 8px 0;
+            font-size: 24px;
+            letter-spacing: 2px;
+            color: #00ffcc;
+        }
+        .stat {
+            font-size: 18px;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        #controls-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ffffff;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 12px 25px;
+            border-radius: 30px;
+            font-size: 15px;
+            pointer-events: none;
+            text-align: center;
+            border: 1px solid #00ffcc;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <h1>CITY RACER 3D</h1>
+        <div class="stat">Speed: <span id="speed-val" style="color: #ffcc00;">0</span> km/h</div>
+        <div class="stat">Distance: <span id="dist-val" style="color: #00ffcc;">0</span> m</div>
+    </div>
+
+    <div id="controls-hint">Use <b>W, A, S, D</b> or <b>Arrow Keys</b> to Drive the Car</div>
+    <div id="canvas-container"></div>
+
+    <script>
+        // --- Game Setup Variables ---
+        const ROAD_WIDTH = 14;
+        const ROAD_LENGTH = 1200; 
+        const CURB_WIDTH = 0.6;
+        
+        let scene, camera, renderer, clock;
+        let carGroup = null;
+        const keys = { Forward: false, Backward: false, Left: false, Right: false };
+        
+        // Car Movement Physics
+        const carPhysics = {
+            speed: 0,
+            maxSpeed: 50,
+            acceleration: 25,
+            deceleration: 20,
+            friction: 6,
+            steerSpeed: 16,
+            posX: 0,
+            posZ: 0
+        };
+
+        const environment = [];
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+            clock = new THREE.Clock();
+
+            // 1. Scene & Fog (Raat ka mahaul)
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a18);
+            scene.fog = new THREE.FogExp2(0x0a0a18, 0.012);
+
+            // 2. Camera Setup
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            
+            // 3. Renderer Setup
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            // Lightings
+            setupLights();
+
+            // Create Environment
+            createRoad();
+            createBuildingsAndLights();
+            createSportsCar(); // In-code solid 3D car design
+
+            // Keyboard Listeners
+            window.addEventListener('keydown', (e) => handleInput(e, true));
+            window.addEventListener('keyup', (e) => handleInput(e, false));
+            window.addEventListener('resize', onWindowResize);
+
+            // Start Game Loop
+            animate();
+        }
+
+        function setupLights() {
+            const ambient = new THREE.AmbientLight(0xffffff, 0.35);
+            scene.add(ambient);
+
+            const moonLight = new THREE.DirectionalLight(0x88ccff, 0.6);
+            moonLight.position.set(50, 150, 50);
+            scene.add(moonLight);
+        }
+
+        function createRoad() {
+            // Grey Colored Road
+            const roadGeo = new THREE.PlaneGeometry(ROAD_WIDTH, ROAD_LENGTH);
+            const roadMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, roughness: 0.8 });
+            const road = new THREE.Mesh(roadGeo, roadMat);
+            road.rotation.x = -Math.PI / 2;
+            road.receiveShadow = true;
+            scene.add(road);
+
+            // Center White Dashed Line (Procedural Canvas Texture)
+            const canvas = document.createElement('canvas');
+            canvas.width = 32; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(12, 40, 8, 160);
+            ctx.fillRect(12, 296, 8, 160);
+
+            const lineTex = new THREE.CanvasTexture(canvas);
+            lineTex.wrapS = THREE.RepeatWrapping;
+            lineTex.wrapT = THREE.RepeatWrapping;
+            lineTex.repeat.set(1, ROAD_LENGTH / 16);
+
+            const lineGeo = new THREE.PlaneGeometry(0.4, ROAD_LENGTH);
+            const lineMat = new THREE.MeshBasicMaterial({ map: lineTex, transparent: true });
+            const centerLine = new THREE.Mesh(lineGeo, lineMat);
+            centerLine.rotation.x = -Math.PI / 2;
+            centerLine.position.y = 0.02;
+            scene.add(centerLine);
+
+            // Red & White Strip Edges (Curbs)
+            buildCurb(-ROAD_WIDTH/2 - CURB_WIDTH/2);
+            buildCurb(ROAD_WIDTH/2 + CURB_WIDTH/2);
+        }
+
+        function buildCurb(xPos) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 16; canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 16, 32);
+            ctx.fillStyle = '#cc0000'; ctx.fillRect(0, 32, 16, 32); // Red strip
+
+            const curbTex = new THREE.CanvasTexture(canvas);
+            curbTex.wrapS = THREE.RepeatWrapping;
+            curbTex.wrapT = THREE.RepeatWrapping;
+            curbTex.repeat.set(1, ROAD_LENGTH / 3);
+
+            const curbGeo = new THREE.BoxGeometry(CURB_WIDTH, 0.2, ROAD_LENGTH);
+            const curbMat = new THREE.MeshStandardMaterial({ map: curbTex, roughness: 0.6 });
+            const curb = new THREE.Mesh(curbGeo, curbMat);
+            curb.position.set(xPos, 0.1, 0);
+            scene.add(curb);
+        }
+
+        function createBuildingsAndLights() {
+            // Colors for different buildings
+            const colors = [0x34495e, 0x16a085, 0x2980b9, 0x8e44ad, 0x2c3e50, 0xd35400, 0xc0392b, 0x7f8c8d];
+            
+            for (let z = 20; z < ROAD_LENGTH - 40; z += 40) {
+                // Left Side elements
+                spawnSideElements(-1, z, colors);
+                // Right Side elements
+                spawnSideElements(1, z, colors);
+            }
+        }
+
+        function spawnSideElements(side, zPos, colors) {
+            const xDist = (ROAD_WIDTH / 2 + 3.5) * side;
+
+            // 1. Different Color Buildings
+            const w = 8 + Math.random() * 5;
+            const h = 20 + Math.random() * 30;
+            const d = 14 + Math.random() * 8;
+            
+            const bGeo = new THREE.BoxGeometry(w, h, d);
+            const bMat = new THREE.MeshStandardMaterial({
+                color: colors[Math.floor(Math.random() * colors.length)],
+                metalness: 0.2,
+                roughness: 0.5
+            });
+            const building = new THREE.Mesh(bGeo, bMat);
+            building.position.set(xDist + (side * w/2), h/2, -zPos);
+            scene.add(building);
+            environment.push(building);
+
+            // Building Glowing Windows
+            const winGeo = new THREE.BoxGeometry(0.1, h * 0.7, d * 0.7);
+            const winMat = new THREE.MeshStandardMaterial({ color: 0x111, emissive: 0xfff3cd, emissiveIntensity: 0.5 });
+            const windows = new THREE.Mesh(winGeo, winMat);
+            windows.position.set(xDist + (side * 0.05), h/2, -zPos);
+            scene.add(windows);
+            environment.push(windows);
+
+            // 2. Street Lights
+            const lightX = (ROAD_WIDTH / 2 + 0.5) * side;
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 6, 8), new THREE.MeshStandardMaterial({ color: 0x95a5a6 }));
+            pole.position.set(lightX, 3, -zPos);
+            scene.add(pole);
+            environment.push(pole);
+
+            const lampLight = new THREE.PointLight(0xffdf80, 2, 14);
+            lampLight.position.set(lightX - (0.6 * side), 5.8, -zPos);
+            scene.add(lampLight);
+            environment.push(lampLight);
+
+            // 3. Traffic Lights (Spawns every 120 meters)
+            if (zPos % 120 === 0) {
+                const tPost = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 7, 8), new THREE.MeshStandardMaterial({ color: 0x222 }));
+                tPost.position.set(lightX, 3.5, -zPos + 5);
+                scene.add(tPost);
+                environment.push(tPost);
+
+                const tBox = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.4, 0.4), new THREE.MeshStandardMaterial({ color: 0x111 }));
+                tBox.position.set(lightX, 6.5, -zPos + 5);
+                scene.add(tBox);
+                environment.push(tBox);
+
+                // Green Light Active glow
+                const lightBulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: 0x00ff66 }));
+                lightBulb.position.set(lightX, 6.0, -zPos + 5 + (0.22 * side));
+                scene.add(lightBulb);
+                environment.push(lightBulb);
+            }
+        }
+
+        // --- Designing Beautiful Procedural 3D Sports Car ---
+        function createSportsCar() {
+            carGroup = new THREE.Group();
+
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe74c3c, roughness: 0.2, metalness: 0.8 }); // Shiny Red Paint
+            const cabinMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, roughness: 0.1 }); // Dark Windows
+            const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 }); // Rubber Tires
+
+            // Main Chassis Base
+            const base = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 3.8), bodyMat);
+            base.position.y = 0.35;
+            carGroup.add(base);
+
+            // Upper Cabin
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, 1.8), cabinMat);
+            cabin.position.set(0, 0.75, -0.1);
+            carGroup.add(cabin);
+
+            // Spoiler Wing (Sports Look)
+            const spoilerStock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 0.1), bodyMat);
+            spoilerStock.position.set(-0.7, 0.6, 1.7);
+            const spoilerStock2 = spoilerStock.clone();
+            spoilerStock2.position.x = 0.7;
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.05, 0.4), bodyMat);
+            wing.position.set(0, 0.75, 1.7);
+            carGroup.add(spoilerStock, spoilerStock2, wing);
+
+            // 4 Wheels Cylinder Setup
+            const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.35, 20);
+            wheelGeo.rotateZ(Math.PI / 2);
+
+            const wFL = new THREE.Mesh(wheelGeo, wheelMat); wFL.position.set(-0.95, 0.38, -1.1);
+            const wFR = new THREE.Mesh(wheelGeo, wheelMat); wFR.position.set(0.95, 0.38, -1.1);
+            const wRL = new THREE.Mesh(wheelGeo, wheelMat); wRL.position.set(-0.95, 0.38, 1.1);
+            const wRR = new THREE.Mesh(wheelGeo, wheelMat); wRR.position.set(0.95, 0.38, 1.1);
+            carGroup.add(wFL, wFR, wRL, wRR);
+
+            // Headlights
+            const headLightGeo = new THREE.BoxGeometry(0.3, 0.1, 0.1);
+            const headLightMat = new THREE.MeshBasicMaterial({ color: 0xffffcc });
+            const lightL = new THREE.Mesh(headLightGeo, headLightMat); lightL.position.set(-0.6, 0.45, -1.91);
+            const lightR = new THREE.Mesh(headLightGeo, headLightMat); lightR.position.set(0.6, 0.45, -1.91);
+            carGroup.add(lightL, lightR);
+
+            scene.add(carGroup);
+        }
+
+        // --- Controls Input ---
+        function handleInput(event, isPressed) {
+            switch(event.code) {
+                case 'ArrowUp':
+                case 'KeyW': keys.Forward = isPressed; break;
+                case 'ArrowDown':
+                case 'KeyS': keys.Backward = isPressed; break;
+                case 'ArrowLeft':
+                case 'KeyA': keys.Left = isPressed; break;
+                case 'ArrowRight':
+                case 'KeyD': keys.Right = isPressed; break;
+            }
+        }
+
+        // --- Frame Realtime Loop Engine ---
+        function updateGame(delta) {
+            // Speed Mechanics
+            if (keys.Forward) {
+                carPhysics.speed += carPhysics.acceleration * delta;
+            } else if (keys.Backward) {
+                carPhysics.speed -= carPhysics.deceleration * delta;
+            } else {
+                // Friction roll off slowing down
+                if (carPhysics.speed > 0) carPhysics.speed -= carPhysics.friction * delta;
+                if (carPhysics.speed < 0) carPhysics.speed += carPhysics.friction * delta;
+                if (Math.abs(carPhysics.speed) < 0.2) carPhysics.speed = 0;
+            }
+
+            // Lock Max Velocity limits
+            carPhysics.speed = Math.max(-carPhysics.maxSpeed/2, Math.min(carPhysics.speed, carPhysics.maxSpeed));
+
+            // Turning Mechanics (Only works when car is moving)
+            if (Math.abs(carPhysics.speed) > 1) {
+                const turnFactor = carPhysics.speed > 0 ? 1 : -1;
+                if (keys.Left) carPhysics.posX -= carPhysics.steerSpeed * delta * turnFactor;
+                if (keys.Right) carPhysics.posX += carPhysics.steerSpeed * delta * turnFactor;
+            }
+
+            // Road Edge Collisions boundaries
+            const boundary = (ROAD_WIDTH / 2) - 1.1;
+            if (carPhysics.posX < -boundary) carPhysics.posX = -boundary;
+            if (carPhysics.posX > boundary) carPhysics.posX = boundary;
+
+            // Update Z Distance forward drive
+            carPhysics.posZ -= carPhysics.speed * delta;
+
+            // Infinite Endless Looping System Track
+            if (carPhysics.posZ < -ROAD_LENGTH + 200) {
+                carPhysics.posZ += (ROAD_LENGTH - 400);
+                environment.forEach(obj => obj.position.z -= (ROAD_LENGTH - 400));
+            }
+
+            // Apply positions onto 3D Mesh
+            if (carGroup) {
+                carGroup.position.x = carPhysics.posX;
+                carGroup.position.z = carPhysics.posZ;
+                
+                // Beautiful turning body lean angle
+                if (keys.Left && carPhysics.speed > 1) carGroup.rotation.y = 0.07;
+                else if (keys.Right && carPhysics.speed > 1) carGroup.rotation.y = -0.07;
+                else carGroup.rotation.y = 0;
+            }
+
+            // Tight Smooth Camera following behind the car
+            camera.position.x = THREE.MathUtils.lerp(camera.position.x, carPhysics.posX, 0.08);
+            camera.position.y = 3.2;
+            camera.position.z = carPhysics.posZ + 7.0;
+            camera.lookAt(new THREE.Vector3(carPhysics.posX, 1.2, carPhysics.posZ - 12));
+
+            // UI Speed and Score Text Update
+            document.getElementById('speed-val').innerText = Math.round(Math.abs(carPhysics.speed) * 3);
+            document.getElementById('dist-val').innerText = Math.round(Math.abs(carPhysics.posZ));
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = Math.min(clock.getDelta(), 0.1); // fixes sudden fps drops lag spikes
+            updateGame(delta);
+            renderer.render(scene, camera);
+        }
+
+        // Start App
+        window.onload = init;
+    </script>
+</body>
+</html>
