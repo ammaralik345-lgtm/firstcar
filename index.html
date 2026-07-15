@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro-3D- Snake</title>
+    <style>
+        :root {
+            --primary-glow: #ff6600; /* Clementine Orange */
+            --danger-glow: #dd2222;
+            --bg-light: #a0cfff; 
+            --mode-color: #4caf50;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-light);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        /* Modern UI Dashboard */
+        #ui-container {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            gap: 15px;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .hud-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: #222233;
+            font-size: 20px;
+            font-weight: bold;
+            padding: 12px 25px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 102, 0, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.08);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .hud-card span {
+            font-size: 28px;
+            color: var(--primary-glow);
+        }
+
+        #speed-card span {
+            color: #00aa66;
+        }
+
+        /* Screens */
+        .screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(160, 207, 255, 0.8);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            transition: opacity 0.3s ease;
+        }
+
+        .hidden {
+            display: none !important;
+            opacity: 0;
+        }
+
+        .menu-box {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 24px;
+            padding: 35px 50px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+            width: 360px;
+            border: 3px solid var(--primary-glow);
+        }
+
+        #game-over-screen .menu-box { border: 3px solid var(--danger-glow); }
+
+        h1 {
+            margin: 0 0 10px 0;
+            font-size: 36px;
+            letter-spacing: 1px;
+        }
+
+        #start-screen h1 { color: var(--primary-glow); }
+        #game-over-screen h1 { color: var(--danger-glow); }
+
+        p {
+            color: #444466;
+            font-size: 15px;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        /* Video Jaisa Slider UI Section */
+        .mode-slider-container {
+            margin: 25px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .mode-emoji {
+            font-size: 65px;
+            margin-bottom: 5px;
+            transition: transform 0.2s ease;
+        }
+
+        .mode-text {
+            font-size: 28px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--mode-color);
+            margin-bottom: 15px;
+            transition: color 0.3s ease;
+        }
+
+        .slider-wrapper {
+            position: relative;
+            width: 80%;
+            height: 24px;
+            display: flex;
+            align-items: center;
+        }
+
+        .custom-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 14px;
+            border-radius: 10px;
+            background: #dddddd;
+            outline: none;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        /* Slider Thumb (Gola) Customization */
+        .custom-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 4px solid var(--mode-color);
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            transition: border-color 0.3s ease;
+        }
+
+        .cyber-btn {
+            width: 100%;
+            padding: 14px;
+            font-size: 22px;
+            font-weight: bold;
+            text-transform: uppercase;
+            border: none;
+            border-radius: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .btn-primary { background: #ffaa00; color: #fff; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255,170,0,0.4); }
+
+        .btn-danger { background: #4caf50; color: #fff; } 
+        .btn-danger:hover { transform: translateY(-2px); }
+
+        .score-info {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 25px;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px dashed #ccc;
+        }
+
+        .score-box {
+            display: flex;
+            flex-direction: column;
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .score-val {
+            font-size: 24px;
+            margin-top: 5px;
+        }
+        
+        #mode-label {
+            text-transform: uppercase;
+            font-size: 12px;
+            color: #777;
+            margin-bottom: 2px;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="ui-container">
+        <div class="hud-card" id="score-card">Score <span id="score">0</span></div>
+        <div class="hud-card" id="speed-card">Level <span id="level">1</span></div>
+    </div>
+    
+    <div id="start-screen" class="screen-overlay">
+        <div class="menu-box">
+            <h1>Pro-3D-Snake</h1>
+            <p>Select your gameplay difficulty mode</p>
+            
+            <!-- Video Jaisa Slider Component -->
+            <div class="mode-slider-container">
+                <div id="mode-emoji" class="mode-emoji">🦎</div>
+                <div id="mode-text" class="mode-text">Easy</div>
+                <div class="slider-wrapper">
+                    <input type="range" id="difficulty-slider" class="custom-slider" min="1" max="3" value="1" oninput="handleSliderChange(this.value)">
+                </div>
+            </div>
+
+            <button class="cyber-btn btn-primary" onclick="startGame()">Play</button>
+        </div>
+    </div>
+
+    <div id="game-over-screen" class="screen-overlay hidden">
+        <div class="menu-box">
+            <h1>GAME OVER</h1>
+            
+            <div class="score-info">
+                <div class="score-box">
+                    <span>SCORE</span>
+                    <span id="final-score" class="score-val" style="color:#ff6600">0</span>
+                </div>
+                <div class="score-box">
+                    <span id="mode-label">EASY HIGH</span>
+                    <span id="high-score" class="score-val" style="color:#2196f3">0</span>
+                </div>
+            </div>
+
+            <button class="cyber-btn btn-danger" onclick="resetGame()">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        let scene, camera, renderer;
+        let snake = [];
+        let snakeDirection = new THREE.Vector3(1, 0, 0);
+        let nextDirection = new THREE.Vector3(1, 0, 0);
+        let food;
+        let clouds = [];
+        
+        let score = 0;
+        let level = 1;
+        let gameMode = 'easy';
+        let baseStepTime = 220; 
+        let currentStepTime = baseStepTime; 
+        let lastStepTime = 0;
+        
+        let isGameOver = false;
+        let isGameStarted = false;
+        let audioCtx = null;
+
+        // Background Music Web Audio Sound Streams
+        const bgMusic = new Audio('https://actions.google.com/sounds/v1/science_fiction/glitchy_digital_music_loop.ogg');
+        bgMusic.loop = true; 
+        bgMusic.volume = 0.3;
+
+        const gridSize = 20;
+
+        // Har 4 level baad aane wali progressive skins ki list
+        const SKINS_ARRAY = [
+            { body: 0xff6600, head: 0xffaa00, eyeColor: 0xffffff, pupilColor: 0x000000, angryEyes: false }, // Level 1-3 (Orange - Clementine)
+            { body: 0x00c8ff, head: 0x00a3cc, eyeColor: 0xff3333, pupilColor: 0x000000, angryEyes: true },  // Level 4-7 (Blue - Blue Ninja)
+            { body: 0x22cc22, head: 0x11aa11, eyeColor: 0xffff00, pupilColor: 0x000000, angryEyes: true },  // Level 8-11 (Green - Toxic Viper)
+            { body: 0x8a2be2, head: 0x4b0082, eyeColor: 0x00ffff, pupilColor: 0xffffff, angryEyes: true },  // Level 12-15 (Purple - Shadow Wizard)
+            { body: 0xffd700, head: 0xff8c00, eyeColor: 0xffffff, pupilColor: 0xff0000, angryEyes: true },  // Level 16-19 (Gold - Royal Dragon)
+            { body: 0xff00ff, head: 0x00ffff, eyeColor: 0xffffff, pupilColor: 0x000000, angryEyes: false }, // Level 20-23 (Pink/Cyan - Cyber Neon)
+            { body: 0xcc0000, head: 0x880000, eyeColor: 0x000000, pupilColor: 0xff0000, angryEyes: true }   // Level 24+ (Red/Black - Demon Snake)
+        ];
+
+        const FOOD_COLOR = 0xff3366;
+
+        init();
+        animate(0);
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xa0cfff); 
+            scene.fog = new THREE.FogExp2(0xa0cfff, 0.02);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 14, 15);
+            camera.lookAt(0, -1, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.body.appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.6);
+            dirLight.position.set(10, 20, 10);
+            scene.add(dirLight);
+
+            const gridHelper = new THREE.GridHelper(gridSize, gridSize, 0xffffff, 0xd0e5ff);
+            gridHelper.position.y = -0.5;
+            scene.add(gridHelper);
+
+            createClouds();
+
+            window.addEventListener('keydown', handleKeyDown);
+            window.addEventListener('resize', onWindowResize);
+            
+            // Default Initial Slider Setup
+            handleSliderChange("1");
+        }
+
+        // Slider Change Handler function compatible with video styles
+        function handleSliderChange(val) {
+            const emojiEl = document.getElementById('mode-emoji');
+            const textEl = document.getElementById('mode-text');
+            const root = document.documentElement;
+
+            if (val === "1") {
+                gameMode = 'easy';
+                baseStepTime = 220;
+                emojiEl.innerText = "🦎";
+                textEl.innerText = "Easy";
+                root.style.setProperty('--mode-color', '#4caf50');
+                bgMusic.playbackRate = 0.85; // Slow chill melody for easy
+            } else if (val === "2") {
+                gameMode = 'normal';
+                baseStepTime = 140;
+                emojiEl.innerText = "🐍";
+                textEl.innerText = "Medium";
+                root.style.setProperty('--mode-color', '#ffaa00');
+                bgMusic.playbackRate = 1.0; // Normal tempo music
+            } else if (val === "3") {
+                gameMode = 'hard';
+                baseStepTime = 85;
+                emojiEl.innerText = "🐉";
+                textEl.innerText = "Hard";
+                root.style.setProperty('--mode-color', '#f44336');
+                bgMusic.playbackRate = 1.35; // Fast tempo sound tracks for hard
+            }
+            currentStepTime = baseStepTime;
+            
+            // Play a small navigation beep sound when sliding
+            initAudio();
+            if(audioCtx) {
+                let now = audioCtx.currentTime;
+                let osc = audioCtx.createOscillator();
+                let gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(val === "1" ? 300 : val === "2" ? 400 : 500, now);
+                gain.gain.setValueAtTime(0.05, now);
+                gain.gain.linearRampToValueAtTime(0.001, now + 0.05);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.06);
+            }
+        }
+
+        function createClouds() {
+            const cloudGeo = new THREE.DodecahedronGeometry(2, 1);
+            const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+            for (let i = 0; i < 6; i++) {
+                const cloudGroup = new THREE.Group();
+                for(let j=0; j<3; j++) {
+                    const mesh = new THREE.Mesh(cloudGeo, cloudMat);
+                    mesh.position.set(j * 1.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5);
+                    mesh.scale.setScalar(0.8 + Math.random() * 0.6);
+                    cloudGroup.add(mesh);
+                }
+                cloudGroup.position.set((Math.random() - 0.5) * 40, -4 - Math.random() * 3, (Math.random() - 0.5) * 40);
+                scene.add(cloudGroup);
+                clouds.push(cloudGroup);
+            }
+        }
+
+        function updateClouds() {
+            clouds.forEach(cloud => {
+                cloud.position.x += 0.01;
+                if (cloud.position.x > 30) cloud.position.x = -30;
+            });
+        }
+
+        function startGame() {
+            initAudio();
+            playSound('start'); 
+            
+            bgMusic.currentTime = 0;
+            bgMusic.play().catch(e => console.log("Blocked:", e));
+
+            document.getElementById('start-screen').classList.add('hidden');
+            
+            snakeDirection.set(1, 0, 0);
+            nextDirection.set(1, 0, 0);
+            
+            isGameOver = false;
+            isGameStarted = true;
+            createSnake();
+            spawnFood();
+        }
+
+        function initAudio() {
+            if (!audioCtx) {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                } catch(e) { console.log("Audio context error"); }
+            }
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            let now = audioCtx.currentTime;
+
+            if (type === 'start') {
+                let osc = audioCtx.createOscillator();
+                let gainNode = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(261.63, now); 
+                osc.frequency.setValueAtTime(329.63, now + 0.08); 
+                osc.frequency.setValueAtTime(392.00, now + 0.16); 
+                osc.frequency.exponentialRampToValueAtTime(880.00, now + 0.35); 
+                gainNode.gain.setValueAtTime(0.15, now);
+                gainNode.gain.linearRampToValueAtTime(0.001, now + 0.4);
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.42);
+            } else if (type === 'eat') {
+                let osc1 = audioCtx.createOscillator();
+                let osc2 = audioCtx.createOscillator();
+                let gainNode = audioCtx.createGain();
+                osc1.type = 'triangle';
+                osc1.frequency.setValueAtTime(523.25, now);
+                osc1.frequency.exponentialRampToValueAtTime(1046.50, now + 0.12);
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(783.99, now);
+                gainNode.gain.setValueAtTime(0.15, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc1.connect(gainNode);
+                osc2.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                osc1.start(now);
+                osc2.start(now);
+                osc1.stop(now + 0.16);
+                osc2.stop(now + 0.16);
+            } else if (type === 'gameover') {
+                let osc = audioCtx.createOscillator();
+                let filter = audioCtx.createBiquadFilter();
+                let gainNode = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.4);
+                filter.type = 'lowpass';
+                filter.Q.setValueAtTime(8, now);
+                filter.frequency.setValueAtTime(1000, now);
+                filter.frequency.exponentialRampToValueAtTime(100, now + 0.4);
+                gainNode.gain.setValueAtTime(0.25, now);
+                gainNode.gain.linearRampToValueAtTime(0.001, now + 0.45);
+                osc.connect(filter);
+                filter.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+        }
+
+        // Level ke hisab se dynamic skin choose karne ka system
+        function getSkinConfig() {
+            let index = 0;
+            if (level >= 4) {
+                index = 1 + Math.floor((level - 4) / 4); // Level 4 par 1 (blue), level 8 par 2 (green), etc.
+            }
+            // Array out of bounds na ho isliye max skin par clamp karte hain
+            index = Math.min(index, SKINS_ARRAY.length - 1);
+            return SKINS_ARRAY[index];
+        }
+
+        function createSnake() {
+            snake.forEach(seg => scene.remove(seg));
+            snake = [];
+            for (let i = 0; i < 3; i++) {
+                addSnakeSegment(new THREE.Vector3(-i, 0, 0), i === 0);
+            }
+        }
+
+        function addSnakeSegment(position, isHead = false) {
+            const config = getSkinConfig();
+            const geo = new THREE.SphereGeometry(0.5, 16, 16);
+            const mat = new THREE.MeshStandardMaterial({ color: isHead ? config.head : config.body, roughness: 0.1 });
+            
+            const segmentGroup = new THREE.Group();
+            const mainMesh = new THREE.Mesh(geo, mat);
+            segmentGroup.add(mainMesh);
+
+            if (isHead) {
+                const eyeGeo = new THREE.SphereGeometry(0.14, 8, 8);
+                const eyeMat = new THREE.MeshBasicMaterial({ color: config.eyeColor });
+                const pupilGeo = new THREE.SphereGeometry(0.06, 8, 8);
+                const pupilMat = new THREE.MeshBasicMaterial({ color: config.pupilColor });
+
+                const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+                leftEye.position.set(0.26, 0.18, 0.32);
+                const leftPupil = new THREE.Mesh(pupilGeo, pupilMat);
+                leftPupil.position.set(0.26, 0.18, 0.44);
+                segmentGroup.add(leftEye, leftPupil);
+
+                const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+                rightEye.position.set(-0.26, 0.18, 0.32);
+                const rightPupil = new THREE.Mesh(pupilGeo, pupilMat);
+                rightPupil.position.set(-0.26, 0.18, 0.44);
+                segmentGroup.add(rightEye, rightPupil);
+
+                if (config.angryEyes) {
+                    const browGeo = new THREE.BoxGeometry(0.2, 0.04, 0.04);
+                    const browMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+                    const leftBrow = new THREE.Mesh(browGeo, browMat);
+                    leftBrow.position.set(0.24, 0.32, 0.36);
+                    leftBrow.rotation.z = -0.2;
+                    const rightBrow = new THREE.Mesh(browGeo, browMat);
+                    rightBrow.position.set(-0.24, 0.32, 0.36);
+                    rightBrow.rotation.z = 0.2;
+                    segmentGroup.add(leftBrow, rightBrow);
+                }
+            }
+            segmentGroup.position.copy(position);
+            scene.add(segmentGroup);
+            snake.push(segmentGroup);
+        }
+
+        function updateSnakeSkin() {
+            let currentPositions = snake.map(seg => seg.position.clone());
+            snake.forEach(seg => scene.remove(seg));
+            snake = [];
+            currentPositions.forEach((pos, index) => { addSnakeSegment(pos, index === 0); });
+            alignHeadRotation();
+        }
+
+        function alignHeadRotation() {
+            if (snake.length > 0) {
+                let angle = Math.atan2(snakeDirection.x, snakeDirection.z);
+                snake[0].rotation.y = angle;
+            }
+        }
+
+        function spawnFood() {
+            if (food) scene.remove(food);
+            const geo = new THREE.OctahedronGeometry(0.45, 0);
+            const mat = new THREE.MeshStandardMaterial({ color: FOOD_COLOR, roughness: 0.2 });
+            food = new THREE.Mesh(geo, mat);
+            
+            const halfGrid = Math.floor(gridSize / 2);
+            let validPos = false;
+            let targetPos = new THREE.Vector3();
+
+            while(!validPos) {
+                targetPos.set(
+                    Math.floor(Math.random() * (gridSize - 1)) - halfGrid + 0.5,
+                    0,
+                    Math.floor(Math.random() * (gridSize - 1)) - halfGrid + 0.5
+                );
+                validPos = true;
+                for(let seg of snake) {
+                    if(seg.position.distanceTo(targetPos) < 0.5) { validPos = false; break; }
+                }
+            }
+            food.position.copy(targetPos);
+            scene.add(food);
+        }
+
+        function handleKeyDown(event) {
+            if (!isGameStarted || isGameOver) return;
+            switch (event.key) {
+                case 'ArrowUp': case 'w': case 'W': if (snakeDirection.z === 0) nextDirection.set(0, 0, -1); break;
+                case 'ArrowDown': case 's': case 'S': if (snakeDirection.z === 0) nextDirection.set(0, 0, 1); break;
+                case 'ArrowLeft': case 'a': case 'A': if (snakeDirection.x === 0) nextDirection.set(-1, 0, 0); break;
+                case 'ArrowRight': case 'd': case 'D': if (snakeDirection.x === 0) nextDirection.set(1, 0, 0); break;
+            }
+        }
+
+        function updateGame() {
+            if (isGameOver || !isGameStarted || snake.length === 0) return;
+
+            snakeDirection.copy(nextDirection);
+            const newHeadPos = snake[0].position.clone().add(snakeDirection);
+
+            const maxBound = gridSize / 2;
+            if (Math.abs(newHeadPos.x) > maxBound || Math.abs(newHeadPos.z) > maxBound) { gameOver(); return; }
+
+            for (let i = 1; i < snake.length; i++) {
+                if (snake[i].position.distanceTo(newHeadPos) < 0.5) { gameOver(); return; }
+            }
+
+            if (newHeadPos.distanceTo(food.position) < 0.8) {
+                score += 10;
+                document.getElementById('score').innerText = score;
+                
+                let oldLevel = level;
+                level = Math.floor(score / 40) + 1; 
+                document.getElementById('level').innerText = level;
+                currentStepTime = Math.max(50, baseStepTime - (level * 7));
+
+                // Jab skin badalne ka proper interval aaye (har 4 level par) tab skin update karein
+                if (level !== oldLevel) { 
+                    let oldSkinIndex = Math.min((oldLevel < 4) ? 0 : 1 + Math.floor((oldLevel - 4) / 4), SKINS_ARRAY.length - 1);
+                    let newSkinIndex = Math.min((level < 4) ? 0 : 1 + Math.floor((level - 4) / 4), SKINS_ARRAY.length - 1);
+                    
+                    if (oldSkinIndex !== newSkinIndex) {
+                        updateSnakeSkin(); 
+                    }
+                }            
+                playSound('eat');
+                addSnakeSegment(snake[snake.length - 1].position.clone()); 
+                spawnFood();
+            }
+
+            for (let i = snake.length - 1; i > 0; i--) { 
+                snake[i].position.copy(snake[i - 1].position); 
+                snake[i].rotation.copy(snake[i - 1].rotation);
+            }
+            
+            snake[0].position.copy(newHeadPos);
+            alignHeadRotation();
+        }
+
+        function animate(currentTime) {
+            requestAnimationFrame(animate);
+            if(food) {
+                food.rotation.y += 0.04;
+                food.position.y = Math.sin(currentTime * 0.005) * 0.12;
+            }
+            updateClouds(); 
+            
+            if (isGameStarted && !isGameOver && (currentTime - lastStepTime >= currentStepTime)) {
+                updateGame();
+                lastStepTime = currentTime;
+            }
+            renderer.render(scene, camera);
+        }
+
+        function gameOver() {
+            isGameOver = true;
+            isGameStarted = false; 
+            playSound('gameover');
+            bgMusic.pause();
+
+            let storageKey = 'snake3d_high_score_' + gameMode;
+            let currentHighScore = localStorage.getItem(storageKey);
+            if (currentHighScore === null) currentHighScore = 0;
+            currentHighScore = parseInt(currentHighScore);
+
+            if (score > currentHighScore) {
+                currentHighScore = score;
+                localStorage.setItem(storageKey, currentHighScore.toString());
+            }
+
+            document.getElementById('mode-label').innerText = gameMode + " HIGH";
+            document.getElementById('final-score').innerText = score;
+            document.getElementById('high-score').innerText = currentHighScore;
+            
+            document.getElementById('game-over-screen').classList.remove('hidden');
+        }
+
+        function resetGame() {
+            score = 0;
+            level = 1;
+            document.getElementById('score').innerText = score;
+            document.getElementById('level').innerText = level;
+            document.getElementById('game-over-screen').classList.add('hidden');
+            
+            // Re-sync slider value
+            const sliderVal = document.getElementById('difficulty-slider').value;
+            handleSliderChange(sliderVal);
+            startGame();
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+    </script>
+</body>
+</html>
